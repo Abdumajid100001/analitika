@@ -14,6 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -192,21 +195,51 @@ class AdminController extends Controller
     {
         $this->authorizeAdmin($request);
 
+        // Колонки таблицы books: grade, title, language
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'author' => ['nullable', 'string', 'max:255'],
-            'language' => ['nullable', 'string', 'max:50'],
-            'quantity' => ['required', 'integer', 'min:1'],
+            'grade' => ['nullable', 'integer', 'min:0', 'max:11'],
+            'language' => ['required', 'in:tajik,russian,uzbek'],
         ]);
 
+        // grade не nullable в БД: 0 = маводҳои таълимӣ (не привязано к классу)
+        $data['grade'] = $data['grade'] ?? 0;
+
         Book::create($data);
-        return back()->with('status', 'Книга добавлена.');
+
+        return back()->with('status', 'Учебник добавлен.');
+    }
+
+    public function updateBook(Request $request, Book $book): RedirectResponse
+    {
+        $this->authorizeAdmin($request);
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'grade' => ['nullable', 'integer', 'min:0', 'max:11'],
+            'language' => ['required', 'in:tajik,russian,uzbek'],
+        ]);
+
+        $data['grade'] = $data['grade'] ?? 0;
+        $book->update($data);
+
+        return back()->with('status', 'Учебник обновлён.');
+    }
+
+    public function destroyBook(Request $request, Book $book): RedirectResponse
+    {
+        $this->authorizeAdmin($request);
+
+        $title = $book->title;
+        $book->delete();
+
+        return back()->with('status', "Учебник «{$title}» удалён.");
     }
 
     public function language(Request $request, string $language): View
     {
         $this->authorizeAdmin($request);
-        abort_unless(in_array($language, ['tajik', 'russian', 'uzbek'], true), 404);
+        abort_unless(in_array($language, ['tajik', 'russian', 'uzbek', 'all'], true), 404);
         return view('admin.index', $this->templateData($language));
     }
 
@@ -444,14 +477,36 @@ class AdminController extends Controller
 
     private function templateData(?string $language = null): array
     {
-        $books = Book::when($language, fn ($q) => $q->where('language', $language))
-            ->latest()
-            ->get();
+        // Предметы по возрастанию класса: 1..11, а учебные материалы
+        // (grade = 0, не привязаны к классу) — в конце списка
+        $ordered = fn ($query) => $query
+            ->orderByRaw('grade = 0')
+            ->orderBy('grade')
+            ->orderBy('id');
+
+        // 'all' — явно выбранные «все книги»; иначе один из трёх языков либо ничего
+        $pickedLanguage = in_array($language, ['tajik', 'russian', 'uzbek'], true) ? $language : null;
+
+        // Каталог: без выбранного языка показываем все учебники (там есть колонка языка)
+        $books = $ordered(Book::when($pickedLanguage, fn ($q) => $q->where('language', $pickedLanguage)))->get();
+
+        // Сводный отчёт по умолчанию строится по одному языку — в «Омор» это отдельный
+        // лист на каждый язык обучения. «Все книги» показываем только по прямому выбору.
+        $reportLanguage = $language === 'all' ? null : ($pickedLanguage ?: 'tajik');
+        $reportBooks = $ordered(Book::when($reportLanguage, fn ($q) => $q->where('language', $reportLanguage)))->get();
+
+        // «Все книги»: один и тот же предмет есть в нескольких каталогах, а данные
+        // отчёта ищутся по названию (см. buildReportMatrices) — то есть повторные
+        // строки всё равно делили бы одну ячейку. Оставляем предмет один раз.
+        if ($reportLanguage === null) {
+            $reportBooks = $reportBooks->unique(fn (Book $book) => $this->normalizeTitle($book->title))->values();
+        }
 
         $catalog = $books->map(function (Book $book) {
             return [
                 'id' => $book->id,
                 't' => $book->title,
+                'grade' => $book->grade,
                 'a' => $book->author ?? '',
                 'g' => 1,
                 's' => '',
@@ -477,16 +532,37 @@ class AdminController extends Controller
 
         $approved = User::where('registration_status', 'approved')->count();
 
+        // Колонки сводного отчёта и список школ — по возрастанию номера:
+        // сначала числовые 1..84, затем именованные (Гимназия-1, Литсей-1, МХБ, Хист)
         $schools = School::with(['users' => function ($q) {
             $q->where('role', 'librarian')->latest();
-        }])->latest()->get();
+        }])->get()->sortBy(fn (School $school) => [
+            is_numeric($school->number) ? 0 : 1,
+            is_numeric($school->number) ? (int) $school->number : 0,
+            (string) $school->number,
+        ])->values();
 
         $schoolForms = SchoolForm::whereIn('school_id', $schools->pluck('id'))
             ->get()
             ->groupBy('school_id');
 
         // === ЗАПУСКАЕМ СБОР МАТРИЦ ИЗ БАЗЫ ДАННЫХ ===
-        [$booksMatrix, $studentsMatrix, $needMatrix] = $this->buildReportMatrices($schools, $schoolForms, $catalog);
+        // В режиме «Все книги» у предмета показываем все языки, в каталогах которых он есть
+        $languagesByTitle = $reportLanguage === null
+            ? Book::get(['title', 'language'])
+                ->groupBy(fn (Book $book) => $this->normalizeTitle($book->title))
+                ->map(fn ($group) => $group->pluck('language')->filter()->unique()->values()->all())
+            : collect();
+
+        $reportCatalog = $reportBooks->map(fn (Book $book) => [
+            'id' => $book->id,
+            't' => $book->title,
+            'grade' => $book->grade,
+            'lang' => $book->language ?? '',
+            'langs' => $languagesByTitle[$this->normalizeTitle($book->title)] ?? [],
+        ])->all();
+
+        [$booksMatrix, $studentsMatrix, $needMatrix] = $this->buildReportMatrices($schools, $schoolForms, $reportCatalog);
 
         $schoolsData = $schools->map(function (School $school) use ($schoolForms) {
             $forms = $schoolForms->get($school->id, collect());
@@ -592,8 +668,13 @@ class AdminController extends Controller
         });
 
         return [
-            'selectedLanguage' => $language,
+            // 'all' для каталога значит «без фильтра», поэтому наружу отдаём null
+            'selectedLanguage' => $pickedLanguage,
+            'customFields' => CustomFormField::orderBy('order')->get(),
             'catalogData' => $catalog,
+            'reportLanguage' => $reportLanguage,
+            'reportLanguageKey' => $reportLanguage ?? 'all',
+            'reportCatalog' => $reportCatalog,
             'fundData' => [],
             'usersData' => $users,
             'schools' => $schools,
@@ -712,8 +793,8 @@ class AdminController extends Controller
             'worn_out' => 'Фарсуда',
         ];
 
-        $langLabels = ['tajik' => 'тоҷикӣ', 'russian' => 'русӣ', 'uzbek' => 'ӯзбекӣ'];
-        $statLabels = ['girls' => 'духтарон', 'classes' => 'синфҳо', 'students' => 'хонандагон'];
+        // Порядок совпадает с порядком колонок в форме «Омор» у библиотекаря
+        $statLabels = ['classes' => 'синфҳо', 'students' => 'хонандагон', 'girls' => 'духтарон'];
 
         $userIds = $school->users()->pluck('id');
         $tableMap = [
@@ -770,7 +851,9 @@ class AdminController extends Controller
             ->latest('submitted_at')
             ->first();
 
-        $rows = '';
+        // Собираем строки таблицы как данные (а не HTML) — одно и то же
+        // наполнение затем рендерится и в веб-просмотр, и в PDF.
+        $tableRows = [];
         $i = 1;
 
         foreach ($data as $field => $value) {
@@ -780,59 +863,79 @@ class AdminController extends Controller
             }
 
             if ($field === 'stats' && is_array($value)) {
+                // Одна строка на класс: показатели по языкам обучения суммируются,
+                // чтобы «Синфи 1» не повторялся трижды с пометками (тоҷикӣ) / (ӯзбекӣ) / (русӣ).
                 foreach ($value as $grade => $langs) {
-                    foreach ((array) $langs as $lang => $vals) {
-                        $parts = [];
+                    $totals = [];
+
+                    foreach ((array) $langs as $vals) {
                         foreach ((array) $vals as $statKey => $statVal) {
                             if ($statVal === null || $statVal === '') continue;
-                            $parts[] = e($statLabels[$statKey] ?? $statKey) . ': ' . e((string) $statVal);
+                            $totals[$statKey] = ($totals[$statKey] ?? 0) + (int) $statVal;
                         }
-                        if (!$parts) continue;
-
-                        $rows .= '<tr>'
-                            . '<td style="border:1px solid #ddd;padding:8px;width:40px;">' . $i++ . '.</td>'
-                            . '<td style="border:1px solid #ddd;padding:8px;">Синфи ' . e((string) $grade) . ' (' . e($langLabels[$lang] ?? $lang) . ')</td>'
-                            . '<td style="border:1px solid #ddd;padding:8px;">' . implode(', ', $parts) . '</td>'
-                            . '</tr>';
                     }
+
+                    $parts = [];
+                    foreach ($statLabels as $statKey => $statLabel) {
+                        if (empty($totals[$statKey])) continue;
+                        $parts[] = $statLabel . ': ' . $totals[$statKey];
+                    }
+
+                    if (!$parts) continue;
+
+                    $tableRows[] = [
+                        'n' => $i++,
+                        'label' => 'Синфи ' . $grade,
+                        'value' => implode(', ', $parts),
+                    ];
                 }
                 continue;
             }
 
             if (is_array($value)) $value = json_encode($value, JSON_UNESCAPED_UNICODE);
 
-            $rows .= '<tr>'
-                . '<td style="border:1px solid #ddd;padding:8px;width:40px;">' . $i++ . '.</td>'
-                . '<td style="border:1px solid #ddd;padding:8px;">' . e($labels[$field] ?? $field) . '</td>'
-                . '<td style="border:1px solid #ddd;padding:8px;">' . e((string) $value) . '</td>'
-                . '</tr>';
+            $tableRows[] = [
+                'n' => $i++,
+                'label' => $labels[$field] ?? $field,
+                'value' => (string) $value,
+            ];
+        }
+
+        // Поля, добавленные администратором через конструктор, показываем отдельным блоком
+        foreach (CustomFormField::orderBy('order')->get() as $customField) {
+            $value = DB::table('form_values')
+                ->whereIn('user_id', $userIds)
+                ->where('field_id', $customField->id)
+                ->value('value');
+
+            if ($value === null || $value === '') continue;
+
+            $tableRows[] = [
+                'n' => $i++,
+                'label' => $customField->label,
+                'value' => (string) $value,
+                'custom' => true,
+            ];
         }
 
         $schoolLabel = trim(($school->number ? '№ ' . $school->number . ' — ' : '') . $school->name);
 
-        $html = '<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>' . e($formNames[$key]) . ' — ' . e($schoolLabel) . '</title>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 30px; background: #f4f6f8; }
-        .box { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 24px; max-width: 900px; }
-        table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background: #f8f9fa; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h1>📄 ' . e($formNames[$key]) . '</h1>
-        <p><strong>Школа:</strong> ' . e($schoolLabel) . '</p>
-        <p><strong>Отправлена:</strong> ' . ($sub ? e((string) $sub->submitted_at) : '—') . '</p>
-        ' . ($rows !== '' ? '<table><tr><th>№</th><th>Поле</th><th>Значение</th></tr>' . $rows . '</table>' : '<p>Данные формы не найдены.</p>') . '
-    </div>
-</body>
-</html>';
+        $viewData = [
+            'title' => $formNames[$key],
+            'schoolLabel' => $schoolLabel,
+            'submittedAt' => $sub?->submitted_at,
+            'rows' => $tableRows,
+        ];
 
-        return response($html);
+        // ?pdf=1 — отдаём ту же таблицу как PDF-файл на скачивание
+        if ($request->boolean('pdf')) {
+            $fileName = Str::slug($formNames[$key] . '-' . $schoolLabel, '_') ?: 'form';
+
+            return Pdf::loadView('admin.form_pdf', $viewData)
+                ->setPaper('a4', 'portrait')
+                ->download($fileName . '.pdf');
+        }
+
+        return response()->view('admin.form_pdf', $viewData + ['web' => true]);
     }
 }

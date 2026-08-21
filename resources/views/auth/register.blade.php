@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Регистрация в системе</title>
+<title>Регистрация — kitob.tj</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-400-normal.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-500-normal.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-600-normal.css">
@@ -124,7 +124,7 @@
     <div class="form-card" id="formCard">
       <div class="fh">
         <img src="https://image.qwenlm.ai/public_source/0401ab40-3ae9-4a89-b9d3-626c47ee9289/13b06f11c-a14d-4dfd-8140-c96c17279a14.png" alt="Герб ЕИС УБФ">
-        <div><b>RootBook</b><span>Единая система учёта библиотечного фонда</span></div>
+        <div><b>kitob.tj</b><span>Единая система учёта библиотечного фонда</span></div>
       </div>
       <div class="fstatus">
         <span class="st"><i></i>Все сервисы работают</span>

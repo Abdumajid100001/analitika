@@ -11,46 +11,20 @@ use App\Models\School;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\StatisticsController;
-
-/*
-|--------------------------------------------------------------------------
-| Конструктор форм: мидлварь сохраняет ответы на поля, добавленные админом
-| (input'ы с name="custom[ID_ПОЛЯ]") — без правки контроллеров.
-|--------------------------------------------------------------------------
-*/
-class SaveCustomFieldsMiddleware
-{
-    public function handle(Request $request, \Closure $next)
-    {
-        $response = $next($request);
-
-        if ($request->user() && $request->filled('custom')) {
-            foreach ($request->input('custom', []) as $fieldId => $value) {
-                \DB::table('form_values')->updateOrInsert(
-                    ['user_id' => $request->user()->id, 'field_id' => (int) $fieldId],
-                    [
-                        'value'      => is_array($value) ? json_encode($value) : $value,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]
-                );
-            }
-        }
-
-        return $response;
-    }
-}
+use App\Http\Middleware\SaveCustomFields;
 
 Route::middleware('auth')->get(
     '/admin/form-view/{school}/{key}',
     [AdminController::class, 'formView']
-);
-Route::post('/admin/library/anketa/store', [AdminController::class, 'storeAnketa'])->name('admin.library.anketa.store');
+)->name('admin.form-view');
+Route::middleware('auth')->post('/admin/library/anketa/store', [AdminController::class, 'storeAnketa'])
+    ->name('admin.library.anketa.store');
 Route::middleware('auth')->prefix('admin')->group(function () {
     Route::get('/schools', [AdminController::class, 'schools']);
     Route::get('/schools/{school}', [AdminController::class, 'schoolCard']);
-Route::post('/admin/custom-fields', [AdminController::class, 'storeCustomField'])->name('admin.custom-fields.store');
-Route::delete('/admin/custom-fields/{id}', [AdminController::class, 'destroyCustomField'])->name('admin.custom-fields.destroy');
+    /* ---------- конструктор полей отчёта (custom_form_fields) ---------- */
+    Route::post('/custom-fields', [AdminController::class, 'storeCustomField'])->name('admin.custom-fields.store');
+    Route::delete('/custom-fields/{id}', [AdminController::class, 'destroyCustomField'])->name('admin.custom-fields.destroy');
     /* ---------- конструктор форм: добавить поле ---------- */
     Route::post('/forms/fields', function (Request $request) {
         $data = $request->validate([
@@ -81,27 +55,32 @@ Route::delete('/admin/custom-fields/{id}', [AdminController::class, 'destroyCust
     })->name('admin.forms.deleteField');
 });
 
-Route::post('admin/users/status', [App\Http\Controllers\AdminController::class, 'userStatus']);
-
-Route::post('library/import/apply', [App\Http\Controllers\LibraryController::class, 'importApply'])->name('library.import.apply');
+Route::middleware('auth')->post('admin/users/status', [AdminController::class, 'userStatus']);
 
 Route::middleware('auth')->group(function () {
     Route::post('/library/statistics', [StatisticsController::class, 'store'])
         ->name('library.statistics.store')
-        ->middleware(SaveCustomFieldsMiddleware::class);
+        ->middleware(SaveCustomFields::class);
 });
 
-Route::get('/library/report',  [ReportController::class, 'show'])->name('library.report');
+/* Формы библиотекаря: только для вошедшего пользователя — иначе записи
+   уходили бы в отчёты с пустым user_id */
+Route::middleware('auth')->group(function () {
+    Route::get('/library/report', [ReportController::class, 'show'])->name('library.report');
 
-Route::post('/library/report', [ReportController::class, 'store'])
-    ->name('library.report.store')
-    ->middleware(SaveCustomFieldsMiddleware::class);
+    Route::post('/library/report', [ReportController::class, 'store'])
+        ->name('library.report.store')
+        ->middleware(SaveCustomFields::class);
 
-Route::post('/library/materials', [\App\Http\Controllers\ReportController::class, 'materialsStore'])
-    ->name('library.materials.store')
-    ->middleware(SaveCustomFieldsMiddleware::class);
+    Route::post('/library/materials', [ReportController::class, 'materialsStore'])
+        ->name('library.materials.store')
+        ->middleware(SaveCustomFields::class);
 
-Route::post('/library/send', [\App\Http\Controllers\ReportController::class, 'sendForms'])->name('library.send');
+    Route::post('/library/send', [ReportController::class, 'sendForms'])->name('library.send');
+
+    Route::post('/library/import/apply', [LibraryController::class, 'importApply'])
+        ->name('library.import.apply');
+});
 
 Route::get('/', function () {
    $books = Book::query();
@@ -149,6 +128,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/admin/users/{user}/status', [AdminController::class, 'updateUserStatus'])->name('admin.users.status');
     Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
     Route::post('/admin/books', [AdminController::class, 'storeBook'])->name('admin.books.store');
+    Route::patch('/admin/books/{book}', [AdminController::class, 'updateBook'])->name('admin.books.update');
+    Route::delete('/admin/books/{book}', [AdminController::class, 'destroyBook'])->name('admin.books.destroy');
     Route::get('/admin/textbooks/{language}', [AdminController::class, 'language'])->name('admin.textbooks.language');
     Route::post('/admin/textbooks', [AdminController::class, 'storeTextbook'])->name('admin.textbooks.store');
     Route::post('/admin/schools', [AdminController::class, 'storeSchool'])->name('admin.schools.store');
@@ -169,14 +150,14 @@ Route::middleware('auth')->group(function () {
     /* Анкета библиотеки — тоже сохраняем доп. поля */
     Route::post('/library/profile', [LibraryController::class, 'storeProfile'])
         ->name('library.profile.store')
-        ->middleware(SaveCustomFieldsMiddleware::class);
+        ->middleware(SaveCustomFields::class);
 
     Route::post('/library/operations', [LibraryController::class, 'storeOperation'])->name('library.operations.store');
 
     /* Форма «Омор» */
     Route::post('/library/statistics', [LibraryController::class, 'storeStatistic'])
         ->name('library.statistics.store')
-        ->middleware(SaveCustomFieldsMiddleware::class);
+        ->middleware(SaveCustomFields::class);
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

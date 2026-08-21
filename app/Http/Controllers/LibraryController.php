@@ -19,20 +19,32 @@ class LibraryController extends Controller
         $profileEditable = ! $profile || $profile->created_at->gt(now()->subMinutes(60));
 
         // Получаем конфигурацию динамических полей от админа (из таблицы schools)
-        $fieldsConfig = $request->user()->school->custom_fields_config ?? [];
+        $fieldsConfig = $request->user()->school?->custom_fields_config ?? [];
+
+        // Язык обучения для отчётной формы: выбранный в селекте, иначе язык школы.
+        // Каталог предметов в «Омор» свой для каждого языка, поэтому список книг фильтруем.
+        // ?lang=all — явный выбор «все языки»; иначе язык школы, а без него — таджикский
+        $requested = $request->query('lang', $language ?? $request->user()->study_language ?: 'tajik');
+
+        $reportLanguage = in_array($requested, ['tajik', 'russian', 'uzbek'], true) ? $requested : null;
 
         return view('librarian.layouts.app', [
             'selectedLanguage' => $language,
             'accessPending' => $request->user()->registration_status !== 'approved',
             'studentCounts' => [],
-            'catalogData' => $this->catalog($language),
+            'catalogData' => $this->catalog($reportLanguage),
             'fundData' => [],
             'showOnboarding' => $request->user()->registration_status === 'approved' && ! $request->user()->onboarding_seen,
             'libraryProfile' => $profile?->data ?? [],
             'profileEditable' => $profileEditable,
             'profileExpiresAt' => $profile?->created_at?->addMinutes(60),
             'studyLanguage' => $request->user()->study_language,
-            'reportBooks' => Book::latest()->get(),
+            'reportLanguage' => $reportLanguage,
+            'reportBooks' => Book::when($reportLanguage, fn ($q) => $q->where('language', $reportLanguage))
+                ->orderByRaw('grade = 0')
+                ->orderBy('grade')
+                ->orderBy('id')
+                ->get(),
             'operationData' => LibraryOperation::where('user_id', $request->user()->id)->latest()->limit(100)->get()->map(fn (LibraryOperation $operation) => ['dt' => $operation->created_at->format('d.m.Y H:i'), 'act' => $operation->action, 'obj' => $operation->description])->all(),
             'statisticsData' => $request->user()->libraryStatistic?->data ?? [],
             
@@ -269,6 +281,9 @@ class LibraryController extends Controller
 
     public function importApply(Request $request)
     {
+        // Импорт правит общий каталог книг — только для одобренных пользователей
+        $this->ensureApproved($request);
+
         $rows = $request->input('rows', []);
 
         $hasQty  = \Schema::hasColumn('books', 'quantity');
