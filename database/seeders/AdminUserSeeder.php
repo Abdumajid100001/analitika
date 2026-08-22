@@ -14,9 +14,10 @@ class AdminUserSeeder extends Seeder
             ['email' => 'admin@gmail.com'],
             [
                 'name' => 'Администратор',
-                'password' => Hash::make('password'),
+                'password' => Hash::make('admin-0001'),
                 'role' => 'admin',
                 'registration_status' => 'approved',
+                'approved_at' => now(),
                 'email_verified_at' => now(),
             ]
         );

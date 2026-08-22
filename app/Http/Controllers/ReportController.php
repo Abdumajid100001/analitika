@@ -8,6 +8,16 @@ use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
+    /** Пока заявка не одобрена, писать в отчёты нельзя */
+    private function ensureApproved(Request $request): void
+    {
+        abort_unless(
+            $request->user()?->registration_status === 'approved',
+            403,
+            'Заявка ещё ожидает одобрения администратора.'
+        );
+    }
+
     /** Показ формы */
     public function show()
     {
@@ -19,6 +29,8 @@ class ReportController extends Controller
     /** Сохранение */
     public function store(Request $request)
     {
+    $this->ensureApproved($request);
+
         $rows = $request->input('report', []);
         $insert = [];
         $now = now();
@@ -64,6 +76,8 @@ class ReportController extends Controller
     /** Сохранение эҳтиёҷоти маводҳо */
 public function materialsStore(Request $request)
 {
+    $this->ensureApproved($request);
+
     $rows = $request->input('materials', []);
     $insert = [];
     $now = now();
@@ -95,6 +109,8 @@ public function materialsStore(Request $request)
 /** Отправка выбранных форм администратору */
 public function sendForms(Request $request)
 {
+    $this->ensureApproved($request);
+
     $allowed  = ['anketa', 'omor', 'report', 'materials'];
     $selected = array_intersect($request->input('forms', []), $allowed);
 

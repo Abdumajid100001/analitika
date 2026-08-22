@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RootBook</title>
+<title>Кабинет библиотекаря — kitob.tj</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-400-normal.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-500-normal.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/fontsource/css/golos-text@latest/cyrillic-600-normal.css">
@@ -72,6 +72,18 @@ font-size:13.5px;font-weight:500;position:relative;margin:1px 0;transition:backg
 .s-item.active::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--gold2)}
 .s-item .pill{margin-left:auto;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;min-width:19px;height:19px;
 border-radius:10px;display:grid;place-items:center;padding:0 5px}
+.s-item .sent-dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 7px;box-shadow:0 0 0 3px rgba(47,125,78,.22)}
+.lang-pick{display:flex;flex-direction:column;gap:5px;min-width:200px}
+.lang-pick>span{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3)}
+.lang-pick select{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:13px}
+.lang-pick select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,106,69,.13)}
+.s-send{padding:10px 12px 4px;border-top:1px solid var(--side-line)}
+.s-send-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;padding:10px 12px;border-radius:var(--r-sm);
+background:var(--gold2);color:#2A1E05;font-size:13px;font-weight:700;transition:filter .15s,transform .1s}
+.s-send-btn svg{width:16px;height:16px;stroke:currentColor;fill:none}
+.s-send-btn:hover{filter:brightness(1.07)}
+.s-send-btn:active{transform:translateY(1px)}
+.s-send-hint{font-size:10.5px;color:var(--side-dim);text-align:center;padding:7px 0 4px}
 .s-user{border-top:1px solid var(--side-line);padding:13px 14px;display:flex;align-items:center;gap:11px}
 .s-user .ava{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--gold2),var(--gold));
 color:#1a1206;display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 38px}
@@ -415,6 +427,7 @@ border-radius:11px;padding:13px 15px;box-shadow:var(--shadow);animation:tin .35s
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
 <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
 </defs>
 </svg>
@@ -423,30 +436,48 @@ border-radius:11px;padding:13px 15px;box-shadow:var(--shadow);animation:tin .35s
 <aside class="sidebar" id="sidebar">
 <div class="s-logo">
 <img src="https://image.qwenlm.ai/public_source/0401ab40-3ae9-4a89-b9d3-626c47ee9289/13b06f11c-a14d-4dfd-8140-c96c17279a14.png" alt="Герб ЕИС УБФ">
-<div><b>RootBook</b><span>Учёт библиотечного фонда</span></div>
+<div><b>kitob.tj</b><span>Учёт библиотечного фонда</span></div>
 </div>
 <div class="s-school">
 <div class="l">Ваша организация</div>
 <div class="v">{{ auth()->user()->school?->name ?? 'Школа не указана' }}</div>
 <div class="s"><svg><use href="#i-shield"/></svg>Доступ только к своей библиотеке</div>
 </div>
+@php
+    // Какие формы уже ушли администратору — показываем прямо в меню
+    $navSent = \DB::table('form_submissions')->where('user_id', auth()->id())->pluck('form_key');
+@endphp
 <nav class="s-nav">
-<div class="s-group">Данные</div>
-<button class="s-item" data-act="onboarding-open"><svg><use href="#i-file"/></svg>Анкета библиотеки</button>
-<button class="s-item" data-nav="omor"><svg><use href="#i-chart"/></svg>Форма «Омор»</button>
-<button class="s-item" data-nav="report"><svg><use href="#i-file"/></svg>Отчётная форма</button>
-<button class="s-item" data-nav="materials"><svg><use href="#i-journal"/></svg>Эҳтиёҷоти маводҳо</button>
+<div class="s-group">Формы</div>
+<button class="s-item" data-act="onboarding-open"><svg><use href="#i-file"/></svg>Анкета библиотеки
+    @if($navSent->contains('anketa'))<span class="sent-dot" title="Отправлена администратору"></span>@endif
+</button>
+<button class="s-item" data-nav="omor"><svg><use href="#i-chart"/></svg>Форма «Омор»
+    @if($navSent->contains('omor'))<span class="sent-dot" title="Отправлена администратору"></span>@endif
+</button>
+<button class="s-item" data-nav="report"><svg><use href="#i-file"/></svg>Отчётная форма
+    @if($navSent->contains('report'))<span class="sent-dot" title="Отправлена администратору"></span>@endif
+</button>
+<button class="s-item" data-nav="materials"><svg><use href="#i-box"/></svg>Эҳтиёҷоти маводҳо
+    @if($navSent->contains('materials'))<span class="sent-dot" title="Отправлена администратору"></span>@endif
+</button>
+
+<div class="s-group">Инструменты</div>
 <button class="s-item" data-nav="io"><svg><use href="#i-swap"/></svg>Импорт и экспорт</button>
 <button class="s-item" data-nav="journal"><svg><use href="#i-journal"/></svg>Журнал операций</button>
-<button class="s-item" id="btnSendToAdmin" type="button">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+</nav>
+
+<div class="s-send">
+<button class="s-send-btn" id="btnSendToAdmin" type="button">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 <path d="M22 2 11 13"></path>
 <path d="M22 2 15 22 11 13 2 9 22 2z"></path>
 </svg>
-Отправить
+Отправить администратору
 </button>
-</nav>
+<div class="s-send-hint">Отправлено форм: {{ $navSent->count() }} из 4</div>
+</div>
 <div class="s-user">
 <div class="ava">{{ substr(auth()->user()->name, 0, 2) }}</div>
 <div><div class="nm">{{ auth()->user()->name }}</div><div class="rl">Библиотекарь</div></div>
@@ -769,10 +800,25 @@ $cols = [
 <script>
 window.OMOR_DATA = @json($gradeTotals);
 </script>
+@php
+    $reportLangs = ['tajik' => 'Тоҷикӣ', 'russian' => 'Русӣ', 'uzbek' => 'Ӯзбекӣ'];
+    $curLang = $reportLanguage ?? null;
+@endphp
 <div class="phead rv">
 <div>
 <h2>Отчётная форма</h2>
-<p>Маълуоти омори дар бораи фанҳои таълимӣ ва таъминот бо китобҳои дарсӣ.</p>
+<p>Маълумоти омори дар бораи фанҳои таълимӣ ва таъминот бо китобҳои дарсӣ.</p>
+</div>
+<div class="ph-act">
+<label class="lang-pick">
+<span>Забони таълим</span>
+<select onchange="location.href = this.value">
+<option value="{{ route('library.index') }}?lang=all#report" {{ $curLang ? '' : 'selected' }}>Ҳама забонҳо</option>
+@foreach ($reportLangs as $code => $title)
+<option value="{{ route('library.index') }}?lang={{ $code }}#report" {{ $curLang === $code ? 'selected' : '' }}>{{ $title }}</option>
+@endforeach
+</select>
+</label>
 </div>
 </div>
 @if (session('success'))
@@ -1345,7 +1391,7 @@ downloadCSV('stats.csv', r3);
 <div class="twrap"><table><thead><tr><th>Дата и время</th><th>Действие</th><th>Описание</th></tr></thead><tbody id="tbodyJournal"></tbody></table></div>
 </div>
 </section>
-<div class="foot">© 2026 <b>RootBook</b> · Единая информационная система учёта библиотечного фонда общеобразовательных учреждений · данные демонстрационные</div>
+<div class="foot">© 2026 <b>kitob.tj</b> · Единая информационная система учёта библиотечного фонда общеобразовательных учреждений · данные демонстрационные</div>
 </main>
 </div>
 </div>
@@ -1424,18 +1470,24 @@ downloadCSV('stats.csv', r3);
     $choiceFields = ['school_library_condition', 'children_library_condition', 'reading_room', 'word_skill', 'excel_skill', 'biblionik_skill', 'km1_skill', 'ok_skill'];
     $skillFields = ['reading_room', 'word_skill', 'excel_skill', 'biblionik_skill', 'km1_skill', 'ok_skill'];
 
-    // --- ЧИТАЕМ ПОЛЯ АДМИНА ИЗ ТАБЛИЦЫ custom_form_fields ---
-    $adminLabels = [];
-    $adminValues = [];
+    // --- ПОЛЯ, ДОБАВЛЕННЫЕ АДМИНОМ (custom_form_fields) ---
+    // Название такого поля задаёт администратор, поэтому библиотекарь его не редактирует —
+    // он заполняет только значение. Ответы уходят в form_values через SaveCustomFieldsMiddleware.
+    $adminFields = collect();
+    $adminAnswers = [];
     try {
-        $adminFieldsDB = \App\Models\CustomFormField::orderBy('order')->get();
-        foreach ($adminFieldsDB as $field) {
-            $adminLabels[] = $field->label;
-            $adminValues[] = '';
+        $adminFields = \App\Models\CustomFormField::orderBy('order')->get();
+
+        if ($adminFields->isNotEmpty()) {
+            $adminAnswers = \Illuminate\Support\Facades\DB::table('form_values')
+                ->where('user_id', auth()->id())
+                ->whereIn('field_id', $adminFields->pluck('id'))
+                ->pluck('value', 'field_id')
+                ->all();
         }
     } catch (\Exception $e) {}
 
-    // --- ЧИТАЕМ ПОЛЯ ПОЛЬЗОВАТЕЛЯ ---
+    // --- СОБСТВЕННЫЕ ДОП. ПОЛЯ ПОЛЬЗОВАТЕЛЯ ---
     $userCustom = $profile['custom'] ?? [];
     $userLabels = [];
     $userValues = [];
@@ -1449,12 +1501,8 @@ downloadCSV('stats.csv', r3);
         }
     }
 
-    // --- ОБЪЕДИНЯЕМ ---
-    $mergedLabels = array_merge($adminLabels, $userLabels);
-    $mergedValues = array_merge($adminValues, $userValues);
-
-    $customLabels = old('custom_labels', $mergedLabels);
-    $customValues = old('custom_values', $mergedValues);
+    $customLabels = old('custom_labels', $userLabels);
+    $customValues = old('custom_values', $userValues);
     $customTotal = min(8, max(count($customLabels), count($customValues)));
     @endphp
 
@@ -1486,6 +1534,35 @@ downloadCSV('stats.csv', r3);
     </select>
     @else
     <input name="values[{{ $key }}]" value="{{ old('values.' . $key, $profile[$key] ?? '') }}">
+    @endif
+    </td>
+    </tr>
+    @endforeach
+
+    {{-- ── ПОЛЯ ОТ АДМИНИСТРАТОРА: подпись фиксирована, заполняется только значение ── --}}
+    @foreach ($adminFields as $adminField)
+    @php $answer = old('custom.' . $adminField->id, $adminAnswers[$adminField->id] ?? ''); @endphp
+    <tr>
+    <td>{{ count($onboardingFields) + $loop->iteration + 1 }}.</td>
+    <td>
+    {{ $adminField->label }}
+    @if ($adminField->required)<span style="color:var(--red)"> *</span>@endif
+    </td>
+    <td>
+    @if ($adminField->type === 'select')
+    <select name="custom[{{ $adminField->id }}]" @if($adminField->required) required @endif>
+    <option value="">—</option>
+    @foreach ((array) $adminField->options as $option)
+    <option value="{{ $option }}" {{ (string) $answer === (string) $option ? 'selected' : '' }}>{{ $option }}</option>
+    @endforeach
+    </select>
+    @elseif ($adminField->type === 'textarea')
+    <textarea name="custom[{{ $adminField->id }}]" rows="2" @if($adminField->required) required @endif>{{ $answer }}</textarea>
+    @else
+    <input type="{{ $adminField->type === 'number' ? 'number' : 'text' }}"
+           name="custom[{{ $adminField->id }}]"
+           value="{{ $answer }}"
+           @if($adminField->required) required @endif>
     @endif
     </td>
     </tr>
@@ -2330,6 +2407,14 @@ var t = (b.textContent || '').trim();
 try { if (secByTitle(t)) localStorage.setItem('rb_nav', t); } catch (err) {}
 });
 window.addEventListener('DOMContentLoaded', function () {
+// #хеш (после смены языка) важнее последнего открытого раздела
+var hash = (location.hash || '').replace('#', '');
+var hashSec = hash ? document.getElementById('page-' + hash) : null;
+if (hashSec) {
+    var nav = document.querySelector('.s-item[data-nav="' + hash + '"]');
+    if (nav) { nav.click(); return; }
+}
+
 var t = 'Форма «Омор»';
 try { t = localStorage.getItem('rb_nav') || t; } catch (err) {}
 var btn = null;

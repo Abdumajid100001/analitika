@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RootBook</title>
+    <title>kitob.tj</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.8/index.css">
@@ -108,7 +108,7 @@
                     <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 </div>
                 <div>
-                    <div class="font-bold text-sm leading-tight">RootBook</div>
+                    <div class="font-bold text-sm leading-tight">kitob.tj</div>
                     <div class="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">Учет библиотечного фонда</div>
                 </div>
             </div>
@@ -656,7 +656,7 @@
                 <div>
                     <span class="inline-block px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-semibold mb-4">О ПРОЕКТЕ</span>
                     <h2 class="text-3xl sm:text-4xl font-bold mb-6">О системе</h2>
-                    <p class="text-gray-600 dark:text-gray-400 mb-4">RootBook — централизованная государственная информационная система, разработанная для автоматизации учета библиотечного фонда общеобразовательных учреждений.</p>
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">kitob.tj — централизованная государственная информационная система, разработанная для автоматизации учета библиотечного фонда общеобразовательных учреждений.</p>
                     <p class="text-gray-600 dark:text-gray-400 mb-6">Система обеспечивает полный цикл управления учебниками: от формирования государственного справочника до аналитической отчетности на уровне страны.</p>
                     <div class="space-y-4">
                         <div class="flex items-start gap-3">
@@ -821,7 +821,7 @@
                         <div class="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center">
                             <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                         </div>
-                        <span class="text-sm font-semibold text-gray-300">RootBook</span>
+                        <span class="text-sm font-semibold text-gray-300">kitob.tj</span>
                     </div>
                     <p class="text-xs">Единая информационная система учета библиотечного фонда общеобразовательных учреждений.</p>
                 </div>
@@ -854,7 +854,7 @@
             </div>
             <div class="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
                 <div class="text-xs">Министерство образования и науки • Государственная информационная система</div>
-                <div class="text-xs">RootBook  © 2026. Все права защищены.</div>
+                <div class="text-xs">kitob.tj  © 2026. Все права защищены.</div>
             </div>
         </div>
     </footer>
@@ -872,7 +872,7 @@
                 <div class="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center mx-auto mb-8">
                     <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 </div>
-                <h2 class="text-3xl font-bold text-white mb-4">RootBook</h2>
+                <h2 class="text-3xl font-bold text-white mb-4">kitob.tj</h2>
                 <p class="text-blue-200 max-w-sm">Единая информационная система учета библиотечного фонда</p>
             </div>
         </div>
@@ -984,7 +984,7 @@
                     <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary-600 to-primary-800 flex items-center justify-center">
                         <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                     </div>
-                    <div><div class="font-bold text-sm">RootBook</div><div class="text-[10px] text-gray-500">Кабинет библиотекаря</div></div>
+                    <div><div class="font-bold text-sm">kitob.tj</div><div class="text-[10px] text-gray-500">Кабинет библиотекаря</div></div>
                 </div>
             </div>
             <nav class="p-3 space-y-1">
@@ -1153,7 +1153,7 @@
             <div class="p-5 border-b border-gray-200 dark:border-slate-700">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center"><svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg></div>
-                    <div><div class="font-bold text-sm">RootBook</div><div class="text-[10px] text-gray-500">Панель администратора</div></div>
+                    <div><div class="font-bold text-sm">kitob.tj</div><div class="text-[10px] text-gray-500">Панель администратора</div></div>
                 </div>
             </div>
             <nav class="p-3 space-y-1">
