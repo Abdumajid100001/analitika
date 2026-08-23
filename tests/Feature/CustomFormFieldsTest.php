@@ -25,6 +25,7 @@ function librarianOfSchool(School $school): User
 test('администратор добавляет поле, и оно становится доступно пользователю', function () {
     $this->actingAs(admin())
         ->post(route('admin.custom-fields.store'), [
+            'form_key' => 'anketa',
             'label' => 'Шумораи ноутбукҳо',
             'type' => 'number',
             'required' => '1',
@@ -39,23 +40,50 @@ test('администратор добавляет поле, и оно стан
         ->and($field->order)->toBe(1);
 });
 
-test('поле типа «список» сохраняет варианты', function () {
+test('доступны три типа поля', function () {
+    $admin = admin();
+
+    foreach (['text', 'number', 'textarea'] as $type) {
+        $this->actingAs($admin)
+            ->post(route('admin.custom-fields.store'), [
+                'form_key' => 'anketa',
+                'label' => 'Поле ' . $type,
+                'type' => $type,
+            ])
+            ->assertRedirect();
+    }
+
+    expect(CustomFormField::pluck('type')->all())->toBe(['text', 'number', 'textarea']);
+});
+
+test('тип «список» больше не принимается — вариантов для него нет', function () {
     $this->actingAs(admin())
         ->post(route('admin.custom-fields.store'), [
+            'form_key' => 'anketa',
             'label' => 'Интернет дорад',
             'type' => 'select',
             'options' => 'ҳа, не, қисман',
         ])
-        ->assertRedirect();
+        ->assertSessionHasErrors('type');
 
-    expect(CustomFormField::firstOrFail()->options)->toBe(['ҳа', 'не', 'қисман']);
+    expect(CustomFormField::count())->toBe(0);
+});
+
+test('в конструкторе нет поля вариантов', function () {
+    $html = $this->actingAs(admin())->get(route('admin.index'))->assertOk()->getContent();
+    $page = substr($html, strpos($html, 'id="page-fields"'));
+    $page = substr($page, 0, strpos($page, '<section') ?: null);
+
+    expect($page)->not->toContain('Варианты')
+        ->and($page)->not->toContain('name="options"')
+        ->and($page)->not->toContain('>Список<');
 });
 
 test('не администратор не может добавлять поля', function () {
     $librarian = User::factory()->create(['role' => 'librarian', 'registration_status' => 'approved']);
 
     $this->actingAs($librarian)
-        ->post(route('admin.custom-fields.store'), ['label' => 'X', 'type' => 'text'])
+        ->post(route('admin.custom-fields.store'), ['form_key' => 'anketa', 'label' => 'X', 'type' => 'text'])
         ->assertForbidden();
 
     expect(CustomFormField::count())->toBe(0);

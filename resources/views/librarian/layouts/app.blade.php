@@ -1180,6 +1180,52 @@ value="{{ old('materials.'.$r.'.quantity', $m->quantity) }}" placeholder="0">
 <strong>Эзоҳ:</strong>
 <span>Дар вақти пур намудани миқдори синф, омӯзгор, мураббия хонанда ба назар гирифта шуда, маводҳои таълимии эҳтиёҷ дошта дуруст қайд карда шавад.</span>
 </div>
+{{-- ── Поля, добавленные администратором в эту форму ── --}}
+@php
+    $matFields = \App\Models\CustomFormField::where('form_key', 'materials')->orderBy('order')->get();
+    $matAnswers = $matFields->isEmpty() ? [] : \Illuminate\Support\Facades\DB::table('form_values')
+        ->where('user_id', auth()->id())
+        ->whereIn('field_id', $matFields->pluck('id'))
+        ->pluck('value', 'field_id')
+        ->all();
+@endphp
+@if ($matFields->isNotEmpty())
+<div class="table-shell">
+<table class="mat-table">
+<colgroup><col style="width:56px"><col><col style="width:150px"></colgroup>
+<thead><tr><th>№</th><th>Нишондоди иловагӣ</th><th>Маълумот</th></tr></thead>
+<tbody>
+@foreach ($matFields as $field)
+@php $answer = old('custom.' . $field->id, $matAnswers[$field->id] ?? ''); @endphp
+<tr>
+<td><span class="row-num">{{ $loop->iteration }}</span></td>
+<td>
+<span class="name-wrap"><svg><use href="#i-file"/></svg>{{ $field->label }}
+@if ($field->required)<b style="color:#b23a32"> *</b>@endif
+</span>
+</td>
+<td>
+@if ($field->type === 'select')
+<select class="qty" name="custom[{{ $field->id }}]" @if($field->required) required @endif>
+<option value="">—</option>
+@foreach ((array) $field->options as $option)
+<option value="{{ $option }}" {{ (string) $answer === (string) $option ? 'selected' : '' }}>{{ $option }}</option>
+@endforeach
+</select>
+@elseif ($field->type === 'textarea')
+<textarea class="qty" name="custom[{{ $field->id }}]" rows="2" @if($field->required) required @endif>{{ $answer }}</textarea>
+@else
+<input type="{{ $field->type === 'number' ? 'number' : 'text' }}" class="qty"
+       name="custom[{{ $field->id }}]" value="{{ $answer }}" @if($field->required) required @endif>
+@endif
+</td>
+</tr>
+@endforeach
+</tbody>
+</table>
+</div>
+@endif
+
 <div class="mat-director">
 <span class="md-label">Директори муассиса:</span>
 <input type="text" name="director" value="{{ old('director', $savedDirector) }}" placeholder="Ному насаб">
@@ -1476,7 +1522,7 @@ downloadCSV('stats.csv', r3);
     $adminFields = collect();
     $adminAnswers = [];
     try {
-        $adminFields = \App\Models\CustomFormField::orderBy('order')->get();
+        $adminFields = \App\Models\CustomFormField::where('form_key', 'anketa')->orderBy('order')->get();
 
         if ($adminFields->isNotEmpty()) {
             $adminAnswers = \Illuminate\Support\Facades\DB::table('form_values')

@@ -10,7 +10,7 @@ class School extends Model
     use HasFactory;
 
     protected $fillable = [
-        'number', 'name', 'region', 'status', 'custom_fields_config'
+        'number', 'name', 'region', 'language', 'status', 'custom_fields_config'
     ];
 
     protected $casts = [

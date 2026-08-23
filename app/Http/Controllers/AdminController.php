@@ -67,25 +67,21 @@ class AdminController extends Controller
         $this->authorizeAdmin($request);
 
         $data = $request->validate([
+            'form_key' => ['required', 'in:' . implode(',', array_keys(CustomFormField::FORMS))],
             'label' => 'required|string|max:255',
-            'type' => 'required|in:text,number,select,textarea',
-            'options' => 'nullable|string',
+            'type' => 'required|in:text,number,textarea',
         ]);
-
-        $options = null;
-        if ($data['type'] === 'select' && !empty($data['options'])) {
-            $options = array_map('trim', explode(',', $data['options']));
-        }
 
         CustomFormField::create([
+            'form_key' => $data['form_key'],
             'label' => $data['label'],
             'type' => $data['type'],
-            'options' => $options,
             'required' => $request->has('required'),
-            'order' => CustomFormField::max('order') + 1,
+            // Порядок ведём внутри формы, а не сквозной
+            'order' => CustomFormField::where('form_key', $data['form_key'])->max('order') + 1,
         ]);
 
-        return back()->with('status', 'Поле успешно добавлено!');
+        return back()->with('status', 'Поле добавлено в форму «' . CustomFormField::FORMS[$data['form_key']] . '».');
     }
 
     public function destroyCustomField(Request $request, $id): RedirectResponse
@@ -554,6 +550,11 @@ class AdminController extends Controller
                 ->map(fn ($group) => $group->pluck('language')->filter()->unique()->values()->all())
             : collect();
 
+        // Колонки сводного отчёта — только школы выбранного типа обучения
+        $reportSchools = $reportLanguage
+            ? $schools->where('language', $reportLanguage)->values()
+            : $schools;
+
         $reportCatalog = $reportBooks->map(fn (Book $book) => [
             'id' => $book->id,
             't' => $book->title,
@@ -670,11 +671,12 @@ class AdminController extends Controller
         return [
             // 'all' для каталога значит «без фильтра», поэтому наружу отдаём null
             'selectedLanguage' => $pickedLanguage,
-            'customFields' => CustomFormField::orderBy('order')->get(),
+            'customFields' => CustomFormField::orderBy('form_key')->orderBy('order')->get(),
             'catalogData' => $catalog,
             'reportLanguage' => $reportLanguage,
             'reportLanguageKey' => $reportLanguage ?? 'all',
             'reportCatalog' => $reportCatalog,
+            'reportSchools' => $reportSchools,
             'fundData' => [],
             'usersData' => $users,
             'schools' => $schools,
@@ -902,7 +904,7 @@ class AdminController extends Controller
         }
 
         // Поля, добавленные администратором через конструктор, показываем отдельным блоком
-        foreach (CustomFormField::orderBy('order')->get() as $customField) {
+        foreach (CustomFormField::where('form_key', $key)->orderBy('order')->get() as $customField) {
             $value = DB::table('form_values')
                 ->whereIn('user_id', $userIds)
                 ->where('field_id', $customField->id)

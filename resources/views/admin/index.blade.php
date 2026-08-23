@@ -344,6 +344,7 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
     $sentCount = collect($schoolCards ?? [])->sum(fn ($c) => collect($c['users'])->sum(
         fn ($u) => collect($u['forms'])->where('submitted', true)->count()
     ));
+    $booksCount = count($catalogData ?? []);
 @endphp
 <nav class="s-nav">
 <div class="s-group">Управление</div>
@@ -360,12 +361,10 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
 <a class="s-item" data-nav="newform"><svg><use href="#i-file" /></svg>Сводный отчёт</a>
 
 <div class="s-group">Учебники</div>
-@foreach (['tajik' => 'Таджикский', 'russian' => 'Русский', 'uzbek' => 'Узбекский'] as $code => $title)
-<a class="s-item {{ ($selectedLanguage ?? null) === $code ? 'active' : '' }}"
-   href="{{ route('admin.textbooks.language', $code) }}#books">
-<svg><use href="#i-book" /></svg>{{ $title }}
+{{-- Один раздел на все три языка: язык выбирается переключателем внутри страницы --}}
+<a class="s-item" data-nav="books"><svg><use href="#i-book" /></svg>Добавить учебник
+    @if ($booksCount)<span class="s-badge">{{ $booksCount }}</span>@endif
 </a>
-@endforeach
 </nav>
 <div class="s-user">
 <div class="ava">{{ substr(auth()->user()->name, 0, 1) }}</div>
@@ -538,13 +537,13 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
 <!-- ============ PAGE: NEW FORM (СВОДНАЯ С АВТОЗАПОЛНЕНИЕМ ИЗ ОТЧЁТОВ) ============ -->
 <section class="page" id="page-newform" data-title="Сводный отчёт" data-crumb="Главный администратор · Формы">
     @php
-        $mySchools      = $schools ?? collect();
+        $mySchools      = $reportSchools ?? $schools ?? collect();
         $schoolCount    = count($mySchools);
         $items          = $reportCatalog ?? [];
         $booksMatrix    = $booksMatrix ?? [];
         $studentsMatrix = $studentsMatrix ?? [];
         $needMatrix     = $needMatrix ?? [];
-        $reportLangs    = ['tajik' => 'Тоҷикӣ', 'russian' => 'Русӣ', 'uzbek' => 'Ӯзбекӣ'];
+        $reportLangs    = ['tajik' => 'Таджикский', 'russian' => 'Русский', 'uzbek' => 'Узбекский'];
         $reportLang     = $reportLanguageKey ?? 'tajik';
         $showRowLang    = $reportLang === 'all';
     @endphp
@@ -552,18 +551,21 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
     <div class="phead rv">
         <div>
             <h2>Сводный отчёт</h2>
-            <p>Потребность в учебной литературе по школам — по языку обучения, как в «Омор». Предметов: {{ count($items) }}.</p>
+            <p>
+                {{ $reportLang === 'all' ? 'Все школы' : $reportLangs[$reportLang] . ' тип' }}
+                · школ: {{ $schoolCount }} · предметов: {{ count($items) }}
+            </p>
         </div>
         <div class="ph-act">
-            <label class="fld" style="min-width:210px">
-                <span>Язык обучения</span>
+            <label class="fld" style="min-width:220px">
+                <span>Тип школ</span>
                 <select onchange="location.href = this.value">
                     @foreach ($reportLangs as $code => $title)
                         <option value="{{ route('admin.textbooks.language', $code) }}#newform"
                                 {{ $reportLang === $code ? 'selected' : '' }}>{{ $title }}</option>
                     @endforeach
                     <option value="{{ route('admin.textbooks.language', 'all') }}#newform"
-                            {{ $showRowLang ? 'selected' : '' }}>Все книги</option>
+                            {{ $showRowLang ? 'selected' : '' }}>Все школы</option>
                 </select>
             </label>
         </div>
@@ -742,29 +744,32 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
             <div class="ch-ic"><svg><use href="#i-plus"/></svg></div>
             <div>
                 <div class="ch-t">Новое поле</div>
-                <div class="ch-s">Библиотекарь увидит его подпись и заполнит только значение.</div>
+                <div class="ch-s">Выберите форму — поле появится у библиотекаря именно в ней.</div>
             </div>
         </div>
         <div class="card-b">
             <form method="POST" action="{{ route('admin.custom-fields.store') }}"
-                  class="fgrid" style="grid-template-columns:2fr 1fr 2fr auto auto">
+                  class="fgrid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,2.4fr) minmax(0,1.2fr) auto auto">
                 @csrf
+                <label class="fld">
+                    <span>Форма</span>
+                    <select name="form_key" required>
+                        @foreach (\App\Models\CustomFormField::FORMS as $key => $title)
+                            <option value="{{ $key }}">{{ $title }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 <label class="fld">
                     <span>Название поля</span>
                     <input type="text" name="label" required maxlength="255" placeholder="Шумораи ноутбукҳо">
                 </label>
                 <label class="fld">
                     <span>Тип</span>
-                    <select name="type" id="cfType">
+                    <select name="type">
                         <option value="text">Текст</option>
                         <option value="number">Число</option>
-                        <option value="select">Список</option>
                         <option value="textarea">Многострочный текст</option>
                     </select>
-                </label>
-                <label class="fld">
-                    <span>Варианты (через запятую)</span>
-                    <input type="text" name="options" id="cfOptions" placeholder="ҳа, не, қисман" disabled>
                 </label>
                 <label class="fld fld-check">
                     <input type="checkbox" name="required" value="1"> Обязательное
@@ -792,6 +797,7 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
                         <thead>
                             <tr>
                                 <th class="rn">№</th>
+                                <th style="width:200px">Форма</th>
                                 <th style="text-align:left">Название поля</th>
                                 <th style="width:170px">Тип</th>
                                 <th style="width:130px;text-align:center">Обязательное</th>
@@ -802,15 +808,13 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
                             @foreach ($fields as $field)
                                 <tr>
                                     <td class="rn">{{ $loop->iteration }}</td>
+                                    <td>
+                                        <span class="badge b-neu">{{ \App\Models\CustomFormField::FORMS[$field->form_key] ?? $field->form_key }}</span>
+                                    </td>
                                     <td style="font-weight:500">
                                         {{ $field->label }}
-                                        @if ($field->type === 'select' && $field->options)
-                                            <span style="color:var(--ink3);font-size:12px">
-                                                — {{ implode(', ', (array) $field->options) }}
-                                            </span>
-                                        @endif
                                     </td>
-                                    <td>{{ ['text' => 'Текст', 'number' => 'Число', 'select' => 'Список', 'textarea' => 'Многострочный текст'][$field->type] ?? $field->type }}</td>
+                                    <td>{{ ['text' => 'Текст', 'number' => 'Число', 'textarea' => 'Многострочный текст'][$field->type] ?? $field->type }}</td>
                                     <td style="text-align:center">
                                         @if ($field->required)
                                             <span class="badge b-gold">Да</span>
@@ -842,24 +846,6 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
     </div>
 </section>
 
-<script>
-    // Поле «Варианты» имеет смысл только для типа «Список»
-    (function () {
-        var type = document.getElementById('cfType');
-        var options = document.getElementById('cfOptions');
-        if (!type || !options) return;
-
-        function sync() {
-            options.disabled = type.value !== 'select';
-            if (options.disabled) options.value = '';
-        }
-
-        type.addEventListener('change', sync);
-        sync();
-    })();
-</script>
-
-
 <!-- ============ PAGE: КНИГИ ПО ЯЗЫКАМ ============ -->
 @php
     $bookLanguages = ['tajik' => 'Таджикский', 'russian' => 'Русский', 'uzbek' => 'Узбекский'];
@@ -868,12 +854,12 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
     $bookTitle = $activeLanguage ? $bookLanguages[$activeLanguage] : 'все языки';
 @endphp
 <section class="page" id="page-books"
-         data-title="Учебники"
+         data-title="Добавить учебник"
          data-crumb="Главный администратор · Учебники">
     <div class="phead rv">
         <div>
-            <h2>Учебники — {{ $bookTitle }}</h2>
-            <p>Каталог учебной литературы. Изменения сразу видны библиотекарям в отчётной форме.</p>
+            <h2>Добавить учебник</h2>
+            <p>Каталог на трёх языках обучения — {{ $bookTitle }}. Изменения сразу видны библиотекарям.</p>
         </div>
     </div>
 
@@ -1110,6 +1096,7 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
         <div class="card rv"><p class="note">Школы ещё не добавлены.</p></div>
     @endforelse
 </section>
+
 
 </main>
 </div>
