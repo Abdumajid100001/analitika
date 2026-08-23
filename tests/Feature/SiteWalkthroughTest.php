@@ -235,6 +235,7 @@ test('поле, добавленное админом, появляется у �
 
     // Админ добавляет поле
     $this->actingAs($admin)->post(route('admin.custom-fields.store'), [
+        'form_key' => 'anketa',
         'label' => 'Шумораи ноутбукҳо',
         'type' => 'number',
         'required' => '1',
@@ -364,7 +365,7 @@ test('библиотекарь не может пользоваться дейс
     $this->actingAs($librarian)->post(route('admin.books.store'), ['title' => 'X', 'language' => 'tajik'])->assertForbidden();
     $this->actingAs($librarian)->patch(route('admin.books.update', $book), ['title' => 'X', 'language' => 'tajik'])->assertForbidden();
     $this->actingAs($librarian)->delete(route('admin.books.destroy', $book))->assertForbidden();
-    $this->actingAs($librarian)->post(route('admin.custom-fields.store'), ['label' => 'X', 'type' => 'text'])->assertForbidden();
+    $this->actingAs($librarian)->post(route('admin.custom-fields.store'), ['form_key' => 'anketa', 'label' => 'X', 'type' => 'text'])->assertForbidden();
     $this->actingAs($librarian)->delete(route('admin.custom-fields.destroy', $field->id))->assertForbidden();
     $this->actingAs($librarian)->get(route('admin.form-view', [$school->id, 'anketa']))->assertForbidden();
     $this->actingAs($librarian)->patchJson(route('admin.users.status', $other), ['status' => 'blocked'])->assertForbidden();
@@ -463,5 +464,5 @@ test('сидер школ проставляет язык обучения', fun
     $this->seed(\Database\Seeders\SchoolsSeeder::class);
 
     expect(User::where('role', 'librarian')->whereNull('study_language')->count())->toBe(0)
-        ->and(User::where('role', 'librarian')->count())->toBe(89);
+        ->and(User::where('role', 'librarian')->count())->toBe(93);
 });

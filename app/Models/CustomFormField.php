@@ -9,7 +9,14 @@ class CustomFormField extends Model
 {
     use HasFactory;
 
+    /** Формы библиотекаря, куда можно добавлять поля */
+    public const FORMS = [
+        'anketa' => 'Анкета библиотекаря',
+        'materials' => 'Эҳтиёҷоти маводҳо',
+    ];
+
     protected $fillable = [
+        'form_key',
         'label',
         'type',
         'options',

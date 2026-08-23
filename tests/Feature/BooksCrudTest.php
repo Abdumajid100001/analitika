@@ -76,14 +76,17 @@ test('в каталоге админа есть поля правки и уда�
 
 /* ─────────── Выбор языка ─────────── */
 
-test('в сводном отчёте есть выбор из трёх языков', function () {
+test('в сводном отчёте есть выбор из трёх типов школ', function () {
     $html = $this->actingAs(adminUser())->get(route('admin.index'))->assertOk()->getContent();
 
     foreach (['tajik', 'russian', 'uzbek'] as $code) {
-        expect($html)->toContain(route('admin.textbooks.language', $code));
+        expect($html)->toContain(route('admin.textbooks.language', $code) . '#newform');
     }
 
-    expect($html)->toContain('Тоҷикӣ')->and($html)->toContain('Русӣ')->and($html)->toContain('Ӯзбекӣ');
+    expect($html)->toContain('Тип школ')
+        ->and($html)->toContain('Таджикский')
+        ->and($html)->toContain('Русский')
+        ->and($html)->toContain('Узбекский');
 });
 
 /** Вырезает разметку отчётной формы: на других страницах кабинета
@@ -450,14 +453,14 @@ test('у объединённой строки перечислены все е�
     $report = newformSection($this->actingAs(adminUser())
         ->get(route('admin.textbooks.language', 'all'))->assertOk()->getContent());
 
-    expect($report)->toContain('Тоҷикӣ, Ӯзбекӣ')   // предмет из двух каталогов
-        ->and($report)->toContain('· Русӣ');       // предмет только из одного
+    expect($report)->toContain('Таджикский, Узбекский')   // предмет из двух каталогов
+        ->and($report)->toContain('· Русский');           // предмет только из одного
 
     // При выбранном одном языке подписи не нужны
     $single = newformSection($this->actingAs(adminUser())
         ->get(route('admin.textbooks.language', 'tajik'))->assertOk()->getContent());
 
-    expect($single)->not->toContain('· Тоҷикӣ');
+    expect($single)->not->toContain('· Таджикский');
 });
 
 test('различающиеся названия остаются отдельными строками', function () {
@@ -530,5 +533,34 @@ test('режим «все книги» открывается без ошибо�
     $html = $this->actingAs(adminUser())
         ->get(route('admin.textbooks.language', 'all'))->assertOk()->getContent();
 
-    expect($html)->toContain('Учебники — все языки');
+    expect($html)->toContain('Добавить учебник')
+        ->and($html)->toContain('все языки');
+});
+
+test('в меню один пункт «Добавить учебник» вместо трёх языков', function () {
+    Book::create(['grade' => 1, 'title' => 'Алифбо с. 1', 'language' => 'tajik']);
+
+    $html = $this->actingAs(adminUser())->get(route('admin.index'))->assertOk()->getContent();
+    $nav = substr($html, strpos($html, '<nav class="s-nav">'));
+    $nav = substr($nav, 0, strpos($nav, '</nav>'));
+
+    expect($nav)->toContain('Добавить учебник')
+        ->and($nav)->toContain('data-nav="books"');
+
+    // Отдельных пунктов на каждый язык в меню больше нет
+    foreach (['tajik', 'russian', 'uzbek'] as $code) {
+        expect($nav)->not->toContain(route('admin.textbooks.language', $code));
+    }
+});
+
+test('переключатель языка остался на самой странице', function () {
+    Book::create(['grade' => 1, 'title' => 'Алифбо с. 1', 'language' => 'tajik']);
+
+    $html = $this->actingAs(adminUser())->get(route('admin.index'))->assertOk()->getContent();
+    $page = substr($html, strpos($html, 'id="page-books"'));
+    $page = substr($page, 0, strpos($page, '<section') ?: null);
+
+    foreach (['all', 'tajik', 'russian', 'uzbek'] as $code) {
+        expect($page)->toContain(route('admin.textbooks.language', $code) . '#books');
+    }
 });
