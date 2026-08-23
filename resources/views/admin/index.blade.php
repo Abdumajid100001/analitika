@@ -360,11 +360,7 @@ table.lit-table { border-collapse: separate; border-spacing: 0; min-width: max-c
 <a class="s-item" data-nav="fields"><svg><use href="#i-plus" /></svg>Конструктор полей</a>
 <a class="s-item" data-nav="newform"><svg><use href="#i-file" /></svg>Сводный отчёт</a>
 
-<div class="s-group">Учебники</div>
-{{-- Один раздел на все три языка: язык выбирается переключателем внутри страницы --}}
-<a class="s-item" data-nav="books"><svg><use href="#i-book" /></svg>Добавить учебник
-    @if ($booksCount)<span class="s-badge">{{ $booksCount }}</span>@endif
-</a>
+
 </nav>
 <div class="s-user">
 <div class="ava">{{ substr(auth()->user()->name, 0, 1) }}</div>
